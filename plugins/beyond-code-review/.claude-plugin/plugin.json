@@ -1,0 +1,9 @@
+{
+  "name": "beyond-code-review",
+  "version": "1.0.0",
+  "description": "Verify AI-generated changes through behavior: characterize the code, specify the change, then verify what the agent did.",
+  "author": {
+    "name": "Cecil G. Williams"
+  },
+  "keywords": ["characterization-tests", "approval-tests", "mutation-testing", "bdd", "legacy-code", "ai-agents"]
+}

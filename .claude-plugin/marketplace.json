@@ -1,0 +1,14 @@
+{
+  "name": "cecilgwilliams",
+  "description": "Plugins from Cecil G. Williams' conference talks",
+  "owner": {
+    "name": "Cecil G. Williams"
+  },
+  "plugins": [
+    {
+      "name": "beyond-code-review",
+      "source": "./plugins/beyond-code-review",
+      "description": "Verify AI-generated changes through behavior: characterize the code, specify the change, then verify what the agent did."
+    }
+  ]
+}
