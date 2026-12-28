@@ -27,6 +27,9 @@ Run this in a different session from the one that made the change. A session tha
 - **Never answer a business question.** Behavior the rules don't cover goes to the person as a question, with the options you see.
 - **The spec changes first.** When review raises a question and the person decides it: update the example map and the feature file, add a failing example, then have the implementing agent revise the code.
 - **Be suspicious of perfect scores.** Run the mutation baseline. A 100% kill rate in seconds usually means the tests never ran.
+- **The person runs the process.** If they change the order or scope of a step ("lock first, steps later"), follow it. If you disagree, say why and ask; never reorder on your own, even for a good reason.
+- **Stop at every handoff.** A handoff ends your turn. Wait for the person to review and commit before starting the next step, even when the next step looks obvious.
+- **Run approval tests non-interactively,** and make every command you give the person do the same. See characterize-code, step 4.
 
 ## 1. What changed
 
@@ -54,13 +57,17 @@ Report the changed lines grouped by rule, plus anything that traces to no rule. 
 
 ## 4. Review findings go to the person
 
+First ask the person for the implementing agent's report, and read its "behavior the rules don't cover" and side effects. You run in a separate session and can't see it otherwise. Never tell the person nothing is left undecided until you've read it.
+
+Then look for **recorded outputs outside the tests** that the change makes stale: fixture files, snapshots, golden-master text (search the repo for an old output line that changed). In one run, a TextTest fixture still held the old results.
+
 Bring the person what the review raised, with options and consequences:
 - **Gaps in the rules:** "The saved totals never expire. A page seen days ago still sets the price."
 - **The agent's own questions:** "A failed submission restarts the 30 minutes. Repeated failures could hold an old price forever."
 - **Design smells:** duplicated logic kept to shrink the diff.
 - **Side effects outside the blast radius:** "The order history page still uses the old math." These become follow-ups unless the person pulls them in.
 
-For each decision, the spec changes first (with **specify-change**, or directly if the person prefers). Then a revision prompt goes to the implementing agent: what the business decided, the same rules in one line, and the same report, plus lines that differ from its last report. Repeat steps 1–3 on the revision.
+For each decision, the spec changes first (with **specify-change**, or directly if the person prefers). Then a revision prompt goes to the implementing agent, in a fresh session with the plugin turned off again: what the business decided, the same rules in one line, and the same report, plus lines that differ from its last report. Repeat steps 1–3 on the revision.
 
 ## 5. Break it on purpose
 

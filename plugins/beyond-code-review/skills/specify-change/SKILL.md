@@ -21,6 +21,9 @@ If the code isn't characterized yet, suggest characterize-code first. A spec say
 - **Examples come from decisions, not from the code.** Today's behavior goes in the "today" column; the expected column comes from the business.
 - **Step code acts as a user.** It drives the real entry points and reads what a user sees and what was saved. It never calls the code under change directly.
 - **Your report is not evidence.** The person reruns the red run before committing.
+- **The person runs the process.** If they change the order or scope of a step ("lock first, steps later"), follow it. If you disagree, say why and ask; never reorder on your own, even for a good reason.
+- **Stop at every handoff.** A handoff ends your turn. Wait for the person to review and commit before starting the next step, even when the next step looks obvious.
+- **The lock applies to you too.** Once the spec is locked, change it by writing a patch for the person to review and apply. Never edit a locked file with a shell command.
 
 ## 1. Draft the example map
 
@@ -59,7 +62,11 @@ Write Gherkin in business language from the map, with no code:
 
 ## 4. Lock
 
-Lock what the agent making the change must not touch: the feature file, the characterization tests, the approved files, the evidence and the lock itself. A Claude Code template is in `references/templates.md`. A lock on file edits doesn't block shell commands, so `git status` after every step is the backstop.
+Lock in two stages, so the spec is protected while the steps are written:
+1. **Now:** the feature file, the characterization tests, the approved files, the evidence and the lock itself. Leave the step folder and the environment file unlocked, because step 5 writes them.
+2. **After step 5:** add the step folder and the environment file.
+
+Templates for both are in `references/templates.md`. Put the lock where the agent sessions will start: Claude Code reads `.claude/settings.json` from the folder the session starts in, so if the code lives in a subfolder and sessions start there, the lock goes there too. Tell the person which folder to start sessions from. A lock on file edits doesn't block shell commands, so `git status` after every step is the backstop.
 
 **Handoff:** the person commits the lock.
 
@@ -73,19 +80,19 @@ Write the step definitions, or give a separate session the step 3 prompt in `ref
 
 Run the scenarios. **Most should fail.** For each one that passes, explain why: either the behavior already matches, or it passes by accident and must later pass for the right reason (in one run, a scenario passed only because the old code ignored expiry dates).
 
-Then add the step code to the lock.
+Then add the step code and the environment file to the lock (stage 2).
 
 **Handoff:** the person reruns the scenarios, saves the red run as evidence (for example `behave -f plain -o verification/evidence/<change>-red-run.txt`), and commits the step code, the updated lock and the red run.
 
 ## 6. Hand over the prompt for the change
 
-Fill in the step 4 prompt in `references/templates.md` and give it to the person. It goes to a **fresh agent session that has none of these skills**. In it:
+Fill in the step 4 prompt in `references/templates.md` and give it to the person. It goes to a **fresh agent session that has none of these skills**. If the skills came from a plugin, tell the person to turn it off first (for example `claude plugin disable <plugin>`) and back on for verify-change. Repeat that reminder with every revision prompt, not only the first. In the prompt:
 - what "done" means: every scenario passes; every changed characterization line traces to a rule; the existing tests pass;
 - the locked files, and that existing tests must not be edited;
 - never approve, never decide an open case (ask instead);
 - any security rule the map implies;
 - what must not change;
-- the report it owes: results, changed lines by rule, side effects, open questions.
+- the report it owes: results, changed lines by rule, side effects, and behavior the rules don't cover.
 
 After the change, the next step is **verify-change**.
 

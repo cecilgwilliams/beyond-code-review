@@ -82,6 +82,11 @@ Useful details:
 
 ## 3. The evidence script
 
+**Before giving the person any test command,** have them turn off ApprovalTests' diff tool in that terminal. Otherwise every failing approval test opens a window, and a mutation run opens hundreds:
+```
+export APPROVAL_TESTS_USE_REPORTER=approvaltests.reporters.python_native_reporter.PythonNativeReporter
+```
+
 `scripts/characterization_evidence.py` (copy it into the repo, for example `verification/scripts/`). From the repo root, after running the characterization test so its `.received.txt` files exist:
 
 ```
@@ -98,8 +103,12 @@ What it does:
 - lists every surviving mutant, filling the "Your call" column from `verification/evidence/<function>-triage.txt`
 - writes `verification/evidence/<function>-characterization.md`
 - `--with-behave` adds `behave` to the mutation runs, so a spec counts as a check too (verify-change uses it after the change)
+- works with a top-level module (`gilded_rose.py`) or a package, with methods (`Class.method` in coverage data), and with approved files in a subfolder (an `approvaltests_config.json` setting)
+- reports "none" for the existing tests' mutation when they already fail on unchanged code, since they can't detect a change
+- runs mutation in up to 4 parallel workers, each with its own copy of the repo, and checks every mutant got a result
+- sets `APPROVAL_TESTS_USE_REPORTER` to the text reporter for its own runs, so no diff tool opens
 
-Timing on a laptop: about 3–4 minutes of mutation with the characterization tests and 7–13 minutes with a typical existing suite, for a function of 100–300 mutants. Most of the time is pytest and Django start-up per mutant. It prints progress every 30 seconds.
+Timing on a laptop, before parallel workers: about 3–4 minutes of mutation with the characterization tests and 7–13 minutes with a typical existing suite, for a function of 100–300 mutants, mostly pytest and Django start-up per mutant. A small module without Django took 11 seconds with 4 workers. It prints progress every 30 seconds.
 
 Triage file format, one line per survivor:
 ```

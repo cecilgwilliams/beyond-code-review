@@ -20,12 +20,15 @@ This is step 1 of the Beyond Code Review process:
 - **Test code never calculates answers.** Helpers set up data, drive the code and read back what happened. A helper that computes an expected value is a second implementation.
 - **Your report is not evidence.** Give the person exact commands and expected results, so they can rerun everything before they commit.
 - **Be suspicious of perfect scores.** A 100% mutation kill rate in seconds usually means the tests never ran. Always run a baseline first.
+- **The person runs the process.** If they change the order or scope of a step ("lock first, steps later"), follow it. If you disagree, say why and ask; never reorder on your own, even for a good reason.
+- **Stop at every handoff.** A handoff ends your turn. Wait for the person to review and commit before starting the next step, even when the next step looks obvious.
 
 ## 1. Set up
 
 - Work on a new branch, in an isolated environment if the person has one. Never point the app at production data.
 - Run the existing tests and record the result.
 - Find the **blast radius**: the functions the coming change will touch, plus anything that shares their logic or their data. For example, if two pages each compute a price, characterize both, even if the change only means to fix one: the other's behavior must hold, or change on purpose.
+- Look for **other consumers of the same output**: recorded outputs and fixture files (a TextTest suite, snapshot files, golden-master text), reports, exports, other services. The change will break them too, and they're easy to miss because nothing calls them. In one run, a TextTest fixture shared with other language versions went unnoticed until after the change. List them for the person, who decides whether they're in scope.
 
 ## 2. Pick targets
 
@@ -48,7 +51,9 @@ Use ApprovalTests' `verify_all_combinations` or the equivalent in the repo's lan
 
 ## 4. Run the evidence before anyone approves
 
-Run the test to produce the received files. Then report, for each target, with the existing tests and the characterization test side by side:
+Run the test to produce the received files. Existing tests that already fail on unchanged code can't detect a change, so report their mutation result as "none" rather than running it.
+
+**Run approval tests non-interactively.** On a failure, ApprovalTests opens a diff tool if it finds one. Mutation runs the tests hundreds of times, so on the person's own machine that means hundreds of windows. When you run tests as an agent, ApprovalTests usually prints text instead, so you won't see the problem. Any command you give the person must turn the diff tool off too. In Python, set `APPROVAL_TESTS_USE_REPORTER=approvaltests.reporters.python_native_reporter.PythonNativeReporter`; the evidence script sets it for its own runs. Then report, for each target, with the existing tests and the characterization test side by side:
 
 | Measure | Question it answers |
 |---|---|

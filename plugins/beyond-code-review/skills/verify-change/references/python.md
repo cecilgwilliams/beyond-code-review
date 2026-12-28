@@ -10,6 +10,7 @@
 ## 1. Run the checks
 
 ```
+export APPROVAL_TESTS_USE_REPORTER=approvaltests.reporters.python_native_reporter.PythonNativeReporter   # no diff tool windows
 git status && git diff --stat
 behave                                    # every scenario passes
 python manage.py test                     # or the repo's existing test command

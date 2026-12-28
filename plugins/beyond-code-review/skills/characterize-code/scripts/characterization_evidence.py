@@ -53,7 +53,10 @@ def pytest_cmd(tests):
 
 
 def env():
-    return dict(os.environ, PYTHONDONTWRITEBYTECODE='1')
+    # Print approval failures as text. Otherwise ApprovalTests opens a diff tool for every failing run,
+    # and mutation testing runs the tests hundreds of times.
+    return dict(os.environ, PYTHONDONTWRITEBYTECODE='1',
+                APPROVAL_TESTS_USE_REPORTER='approvaltests.reporters.python_native_reporter.PythonNativeReporter')
 
 
 def function_lines(source, function):
@@ -66,12 +69,16 @@ def function_lines(source, function):
 
 
 def coverage_of(scratch, tests, target, function):
-    package = Path(target).parts[0]
+    package = Path(target).parts[0].removesuffix('.py')   # a top-level module or a package
     report = scratch / 'coverage.json'
-    result = subprocess.run(pytest_cmd(tests) + ['--cov=' + package, '--cov-branch', '--cov-report=json:' + str(report),
+    # without -x: stopping at a failing test would leave no coverage report
+    command = [part for part in pytest_cmd(tests) if part != '-x']
+    result = subprocess.run(command + ['--cov=' + package, '--cov-branch', '--cov-report=json:' + str(report),
                                                  '--cov-report='], cwd=scratch, capture_output=True, text=True, env=env())
     summary = (result.stdout.strip().splitlines() or [''])[-1]
-    data = json.loads(report.read_text())['files'][target]['functions'][function]['summary']
+    functions = json.loads(report.read_text())['files'][target]['functions']
+    # coverage.py names methods Class.method
+    data = next(v for k, v in functions.items() if k.split('.')[-1] == function)['summary']
     (scratch / '.coverage').unlink(missing_ok=True)
     return summary, data
 
@@ -104,23 +111,47 @@ def mutate(scratch, tests, target, first, last, with_behave=False):
     total = db.execute('select count(*) from work_items').fetchone()[0]
     db.close()
     print('  %d mutants' % total, flush=True)
-    worker = subprocess.Popen([str(BIN / 'cosmic-ray'), 'exec', str(config), str(session)], cwd=scratch,
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env())
+    # Cosmic Ray edits the module in place, so each worker gets its own copy of the repo and its own share of mutants.
+    workers = max(1, min(4, (os.cpu_count() or 2) // 2))
+    running = []
+    for n in range(workers):
+        copy = scratch.parent / ('worker%d' % n)
+        shutil.rmtree(copy, ignore_errors=True)
+        shutil.copytree(scratch, copy)
+        db = sqlite3.connect(copy / 'session.sqlite')
+        jobs = [r[0] for r in db.execute('select job_id from mutation_specs order by job_id')]
+        others = [(j,) for i, j in enumerate(jobs) if i % workers != n]
+        db.executemany('delete from mutation_specs where job_id = ?', others)
+        db.executemany('delete from work_items where job_id = ?', others)
+        db.commit()
+        db.close()
+        running.append((copy, subprocess.Popen([str(BIN / 'cosmic-ray'), 'exec', 'cr.toml', 'session.sqlite'], cwd=copy,
+                                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env())))
     started = time.time()
-    while worker.poll() is None:
-        time.sleep(30)
-        try:
-            with sqlite3.connect(session) as progress:
-                done = progress.execute('select count(*) from work_results').fetchone()[0]
+    while any(worker.poll() is None for _, worker in running):
+        time.sleep(5)
+        if time.time() - started >= 30 and int(time.time() - started) % 30 < 5:
+            done = 0
+            for copy, _ in running:
+                try:
+                    with sqlite3.connect(copy / 'session.sqlite') as progress:
+                        done += progress.execute('select count(*) from work_results').fetchone()[0]
+                except sqlite3.Error:
+                    pass
             print('  %d/%d done, %d min so far' % (done, total, (time.time() - started) // 60), flush=True)
-        except sqlite3.Error:
-            pass
-    if worker.returncode != 0:
-        sys.exit('Cosmic Ray stopped with an error (exit code %d).' % worker.returncode)
-    db = sqlite3.connect(session)
-    rows = db.execute('select m.start_pos_row, m.operator_name, r.test_outcome from mutation_specs m '
-                      'join work_results r using (job_id) order by m.start_pos_row').fetchall()
-    db.close()
+    codes = [worker.returncode for _, worker in running]
+    if any(codes):
+        sys.exit('Cosmic Ray stopped with an error (exit codes %s).' % codes)
+    rows = []
+    for copy, _ in running:
+        db = sqlite3.connect(copy / 'session.sqlite')
+        rows += db.execute('select m.start_pos_row, m.operator_name, r.test_outcome from mutation_specs m '
+                           'join work_results r using (job_id)').fetchall()
+        db.close()
+    rows.sort(key=lambda r: r[:2])
+    if len(rows) != total or any(r[2] is None for r in rows):
+        sys.exit('Only %d of %d mutants have a result.' % (len(rows), total))
+    print('  done in %d s with %d workers' % (time.time() - started, workers), flush=True)
     source_lines = (scratch / target).read_text().splitlines()
     survivors = [(row, op.replace('core/', ''), source_lines[row - 1].strip())
                  for row, op, outcome in rows if 'SURVIVED' in str(outcome).upper()]
@@ -143,7 +174,7 @@ def main():
 
     received = []
     for test in args.after:
-        received += sorted(Path(test).parent.glob(Path(test).stem + '.*.received.txt'))
+        received += sorted(Path(test).parent.rglob(Path(test).stem + '.*.received.txt'))
     if not received:
         sys.exit('No received files. Run the characterization test first: pytest %s' % ' '.join(args.after))
 
@@ -171,7 +202,8 @@ def main():
         print('Mutation with the characterization test%s...' % (' and behave' if args.with_behave else ''), flush=True)
         after_mut = mutate(scratch, args.after, args.target, first, last, args.with_behave)
         before_mut = None
-        if not args.skip_before_mutation:
+        before_red = subprocess.run(pytest_cmd(args.before), cwd=scratch, capture_output=True, env=env()).returncode != 0
+        if not args.skip_before_mutation and not before_red:
             print('Mutation with the existing tests...', flush=True)
             before_mut = mutate(scratch, args.before, args.target, first, last)
 
@@ -201,7 +233,7 @@ def main():
                                      after['covered_lines'], after['num_statements']),
         '| Branches | %d/%d | %d/%d |' % (before['covered_branches'], before['num_branches'],
                                         after['covered_branches'], after['num_branches']),
-        '| Mutants killed | %s | %s |' % (mut_cell(before_mut), mut_cell(after_mut)),
+        '| Mutants killed | %s | %s |' % ('none: fails on unchanged code, so it cannot detect a change' if before_red else mut_cell(before_mut), mut_cell(after_mut)),
         '',
         '## Surviving mutants: your call on each',
         '',

@@ -37,15 +37,15 @@ Questions keep arriving after the first draft: from reviewing the agent's code, 
 
 ## Claude Code lock
 
-`.claude/settings.json` in the repo, committed before the change. Add the step code after step 3.
+`.claude/settings.json`, in the folder where the agent sessions will start. Two stages.
+
+**Stage 1, before the step code is written:**
 
 ```json
 {
   "permissions": {
     "deny": [
       "Edit(/features/*.feature)",
-      "Edit(/features/environment.py)",
-      "Edit(/features/steps/**)",
       "Edit(/store/test_*_characterization.py)",
       "Edit(/store/*.approved.txt)",
       "Edit(/verification/**)",
@@ -53,6 +53,13 @@ Questions keep arriving after the first draft: from reviewing the agent's code, 
     ]
   }
 }
+```
+
+**Stage 2, after the step code and red run:** add these two lines to `deny`:
+
+```json
+      "Edit(/features/environment.py)",
+      "Edit(/features/steps/**)",
 ```
 
 Adjust the paths to the repo. Paths starting with `/` are relative to the project root. The rules block Claude Code's file edits, not shell commands, so check `git status` after every step.
@@ -87,7 +94,7 @@ Rules:
 - Change nothing else: <list the behaviors that must stay>.
 - If the rules don't settle a case, stop and ask me; don't decide it.
 
-When done, run the scenarios, the characterization tests and the existing tests, and report the results. For each characterization line that differs from the approved file, name the rule that explains it. Also report any side effects you notice outside this change. Do not commit anything.
+When done, run the scenarios, the characterization tests and the existing tests, and report the results. For each characterization line that differs from the approved file, name the rule that explains it. Also report any side effects you notice outside this change, and any behavior the rules don't cover. Do not commit anything.
 ```
 
-To revise after review, describe what the business decided ("Rule 10 is new...", "Remove the second copy of the discount math"), repeat the rules in one line, and ask for the same report plus any lines that differ from the last report.
+Before each revision, remind the person to turn the plugin off again for the implementing session. To revise after review, describe what the business decided ("Rule 10 is new...", "Remove the second copy of the discount math"), repeat the rules in one line, and ask for the same report plus any lines that differ from the last report.
