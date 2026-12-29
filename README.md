@@ -2,6 +2,8 @@
 
 **Make the right change. Break nothing else.**
 
+![The flow: four tabs, seven steps, and where you decide](docs/flow.svg)
+
 Skills that let you verify an AI agent's change through behavior instead of by reading every line of the diff. From the talk *Beyond Code Review: Verifying AI-Generated Changes Through Behavior*.
 
 You record what the code does today, decide with the business what must change, let a fresh agent make the change, then break it on purpose to see whether your tests notice. The agent does the legwork. You make every decision.
