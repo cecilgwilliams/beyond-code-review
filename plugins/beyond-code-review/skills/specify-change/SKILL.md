@@ -1,17 +1,29 @@
 ---
 name: specify-change
-description: Turn a change into business rules and examples the business has decided, before an AI agent writes the code. Drafts an example map (rules, sharp examples, open questions), gets the person's decisions, writes a Gherkin feature file and step code, locks the spec and tests against agent edits, confirms a red run, and hands over a prompt for the agent that makes the change. Use this whenever someone wants to specify a change by example, run example mapping, write a feature file or BDD scenarios for a change, turn a bug or quirk into rules, prepare a spec or prompt before letting an agent change code, or lock tests so an agent can't edit them. Step 2 of the Beyond Code Review process, after characterize-code.
+description: Turn a change into business rules and examples the business has decided, before an AI agent writes the code. Drafts an example map (rules, sharp examples, open questions), gets the person's decisions, writes a Gherkin feature file and step code, locks the spec and tests against agent edits, confirms a red run, and hands over a prompt for the agent that makes the change. Use this whenever someone wants to specify a change by example, run example mapping, write a feature file or BDD scenarios for a change, turn a bug or quirk into rules, prepare a spec or prompt before letting an agent change code, or lock tests so an agent can't edit them. Steps 2–3 of the Beyond Code Review process, after characterize-code.
 ---
 
 # Specify a change
 
 Decide what must change before anyone changes it, in examples the business agrees with. Agents are good at spotting the open questions in a change and bad at knowing the answers, because the answers are business decisions. This skill gets the questions asked and answered, turns the answers into executable examples, and locks them so the agent making the change can't move the goalposts.
 
-This is step 2 of the Beyond Code Review process:
-1. **characterize-code**: record today's behavior
-2. **specify-change** (this skill): the business decides what must change; a feature file says so
-3. *the change itself*, made by an agent from the prompt this skill hands over, without these skills, so it never sees how it will be judged
-4. **verify-change**: check the change, break it on purpose, record
+This skill covers steps 2 and 3, and hands over the prompt for step 4.
+
+## Where this fits
+
+The Beyond Code Review process has seven steps. The person has a one-page handout with the same numbers, so use these numbers, and only these, whenever you mention a step:
+
+| Step | What happens | Done by | Tab |
+|---|---|---|---|
+| 0 | Set up: a branch, and one sentence on what's changing | the person, with characterize-code | Characterize & specify |
+| 1 | Characterize: record today's behavior; the person approves it | characterize-code | Characterize & specify |
+| 2 | Specify: the business decides the rules; a feature file says so | specify-change | Characterize & specify |
+| 3 | Glue and red run: step code; the new examples fail on today's code | specify-change | Characterize & specify |
+| 4 | The change: a fresh session **without these skills**, so it never sees how it will be judged. Then the person checks what changed and runs both test suites | the implementing agent | Change |
+| 5 | Break it on purpose: mutation with the spec included; "Who decided that?" | verify-change | Verify |
+| 6 | Record: evidence, decisions, summary | verify-change | Verify |
+
+The person works in four terminal tabs: **Shell** (everything the person runs: git, tests, approvals), **Characterize & specify**, **Change** (plugin off) and **Verify**. Agent tabs start from the folder that holds the lock (see specify-change), usually the folder with the code and its tests.
 
 If the code isn't characterized yet, suggest characterize-code first. A spec says what must change; characterization says what must not.
 
@@ -25,7 +37,7 @@ If the code isn't characterized yet, suggest characterize-code first. A spec say
 - **Stop at every handoff.** A handoff ends your turn. Wait for the person to review and commit before starting the next step, even when the next step looks obvious.
 - **The lock applies to you too.** Once the spec is locked, change it by writing a patch for the person to review and apply. Never edit a locked file with a shell command.
 
-## 1. Draft the example map
+## Draft the example map (step 2)
 
 Start from the change and from what characterization showed (quirks found there are often the reason for the change). Use the template in `references/templates.md`:
 - **Story:** one sentence.
@@ -40,7 +52,7 @@ Good questions to look for:
 - **Time:** what holds between showing something and acting on it, and for how long.
 - **What counts:** which items are listed or counted, and whether failed attempts count.
 
-## 2. Ask, and record the decisions
+## Ask, and record the decisions
 
 Ask the questions together, and keep a decisions table: question, the person's answer, the rule it became. For each answer, point out its consequences before moving on:
 - "Cutting off cents everywhere changes the cart page too."
@@ -50,7 +62,7 @@ Turn each decision into a rule with at least one example.
 
 Questions keep arriving after this step: from reviewing the agent's code, from the agent itself, and from mutation in verify-change. Each one goes into the same table with its source. The map and the feature file change first, then the code.
 
-## 3. Write the feature file
+## Write the feature file
 
 Write Gherkin in business language from the map, with no code:
 - a Background for shared setup, in plain words ("10% off, expired yesterday");
@@ -58,21 +70,21 @@ Write Gherkin in business language from the map, with no code:
 - separate scenarios where the check differs (what was listed, what was counted, what happens after time passes);
 - both sides of every limit (29 and 31 minutes), plus the case that could stretch it (a failed attempt in between).
 
-**Handoff:** the person reads the map and the feature file and commits them.
+**Handoff:** the person reads the map and the feature file and commits them. Stop here.
 
-## 4. Lock
+## Lock
 
 Lock in two stages, so the spec is protected while the steps are written:
-1. **Now:** the feature file, the characterization tests, the approved files, the evidence and the lock itself. Leave the step folder and the environment file unlocked, because step 5 writes them.
-2. **After step 5:** add the step folder and the environment file.
+1. **Now:** the feature file, the characterization tests, the approved files, the evidence and the lock itself. Leave the step folder and the environment file unlocked, because step 3 writes them.
+2. **After the red run:** add the step folder and the environment file.
 
-Templates for both are in `references/templates.md`. Put the lock where the agent sessions will start: Claude Code reads `.claude/settings.json` from the folder the session starts in, so if the code lives in a subfolder and sessions start there, the lock goes there too. Tell the person which folder to start sessions from. A lock on file edits doesn't block shell commands, so `git status` after every step is the backstop.
+**With Claude Code,** the lock is `.claude/settings.json` (templates for both stages are in `references/templates.md`). Claude Code reads it from the folder the session starts in, so if the code lives in a subfolder and sessions start there, the lock goes there too. Tell the person which folder to start every agent tab from. **With another agent,** use its own setting for blocking file edits; if it has none, make the files read-only and add a CI check that fails if they change. A lock on file edits doesn't block shell commands, so `git status` after every step is the backstop.
 
-**Handoff:** the person commits the lock.
+**Handoff:** the person commits the lock. Stop here, even though writing the steps comes next.
 
-## 5. Write the step code, and confirm the red run
+## Write the step code, and confirm the red run (step 3)
 
-Write the step definitions, or give a separate session the step 3 prompt in `references/templates.md`. The steps should:
+Write the step definitions, or give a separate session the glue prompt in `references/templates.md`. The steps should:
 - drive the app through its real entry points (an HTTP test client, a CLI, a public API);
 - read results from what the user sees (the rendered page) and what was saved;
 - recreate real situations when the app refuses a setup directly (enter a code while it's valid, then expire it);
@@ -84,9 +96,9 @@ Then add the step code and the environment file to the lock (stage 2).
 
 **Handoff:** the person reruns the scenarios, saves the red run as evidence (for example `behave -f plain -o verification/evidence/<change>-red-run.txt`), and commits the step code, the updated lock and the red run.
 
-## 6. Hand over the prompt for the change
+## Hand over the prompt for the change (step 4)
 
-Fill in the step 4 prompt in `references/templates.md` and give it to the person. It goes to a **fresh agent session that has none of these skills**. If the skills came from a plugin, tell the person to turn it off first (for example `claude plugin disable <plugin>`) and back on for verify-change. Repeat that reminder with every revision prompt, not only the first. In the prompt:
+Fill in the change prompt in `references/templates.md` and give it to the person. It goes to a **fresh agent session that has none of these skills**. If the skills came from a plugin, tell the person to turn it off first (for example `claude plugin disable <plugin>`) and back on for verify-change. Repeat that reminder with every revision prompt, not only the first. In the prompt:
 - what "done" means: every scenario passes; every changed characterization line traces to a rule; the existing tests pass;
 - the locked files, and that existing tests must not be edited;
 - never approve, never decide an open case (ask instead);
@@ -94,7 +106,45 @@ Fill in the step 4 prompt in `references/templates.md` and give it to the person
 - what must not change;
 - the report it owes: results, changed lines by rule, side effects, and behavior the rules don't cover.
 
-After the change, the next step is **verify-change**.
+In the same handoff, give the person what they run **after** the change, in their Shell tab, each as its own numbered step:
+1. check what changed (`git status --short`; expect only the application code);
+2. run the characterization tests (expect failures only in the tests a rule touches; name them);
+3. run the scenarios (expect all to pass);
+4. save the implementing agent's report, especially "behavior the rules don't cover", because verify-change will ask for it;
+5. commit the code alone.
+
+THEN: step 5, `verify-change`, in the Verify tab, with the plugin turned back on (give the command), from the folder that holds the lock.
+
+## Handing off
+
+A handoff ends your turn. Use this format every time, so the next action is easy to find:
+
+```
+DONE: <one line>
+
+YOUR NEXT STEPS (in your Shell tab)
+1. <one action>
+   <command, alone on its line>
+   Expect: <result>
+2. ...
+
+THEN: step <n>, <skill, or "the change">, in your <tab> tab
+   cd <absolute path of the folder to start from>
+   claude
+   <what to type>
+
+IF SOMETHING COMES UP: <what-ifs, short, last>
+```
+
+Rules for every command you give the person:
+- **One action per numbered step.** Running tests and committing are separate steps.
+- **No inline comments** (`# ...`). zsh, the default shell on macOS, treats them as an error. Put the expected result on its own `Expect:` line.
+- **Real, absolute paths** in `cd` lines. When a step needs a new session, give `cd` and `claude`, and say why the folder matters: the lock only applies when Claude starts there.
+- **Name exact files.** Never glob a whole folder: `tests/approved_files/*.received.txt` also approves files nobody reviewed.
+- **Turn off the approval diff tool** before any test command (Python: `export APPROVAL_TESTS_USE_REPORTER=approvaltests.reporters.python_native_reporter.PythonNativeReporter`). On the person's own machine, ApprovalTests otherwise opens a window for every failing run, and mutation runs the tests hundreds of times. When you run tests as an agent, ApprovalTests usually prints text instead, so you won't see the problem.
+- **Approving keeps the files read-only:** `chmod u+w` on the approved files, rename received to approved, then `chmod a-w`.
+- **The person generates the evidence.** Give the evidence script command. Never hand over reports or triage files from your own scratch copy.
+
 
 ## Spec tools by language
 
@@ -113,5 +163,5 @@ Where the app reads the system clock directly and the language has no way to fak
 
 ## References
 
-- `references/templates.md`: the example map, the Claude Code lock, and the step 3 and step 4 prompts.
+- `references/templates.md`: the example map, the Claude Code lock, and the glue prompt (step 3) and the change prompt (step 4).
 - `references/python-behave.md`: behave with Django (without behave_django), and freezegun. Read it for Python repos.

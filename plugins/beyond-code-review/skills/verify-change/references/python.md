@@ -10,12 +10,13 @@
 ## 1. Run the checks
 
 ```
-export APPROVAL_TESTS_USE_REPORTER=approvaltests.reporters.python_native_reporter.PythonNativeReporter   # no diff tool windows
+export APPROVAL_TESTS_USE_REPORTER=approvaltests.reporters.python_native_reporter.PythonNativeReporter
 git status && git diff --stat
-behave                                    # every scenario passes
-python manage.py test                     # or the repo's existing test command
-pytest store/test_*_characterization.py    # fails where behavior changed, leaving .received.txt files
+behave
+python manage.py test
+pytest store/test_*_characterization.py
 ```
+Expect: no diff tool windows; every scenario passes; the existing tests pass (or use the repo's own test command); the characterization tests fail only where behavior changed, leaving `.received.txt` files.
 
 ## 2. Compare received with approved files
 

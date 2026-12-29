@@ -37,7 +37,7 @@ Questions keep arriving after the first draft: from reviewing the agent's code, 
 
 ## Claude Code lock
 
-`.claude/settings.json`, in the folder where the agent sessions will start. Two stages.
+`.claude/settings.json`, in the folder where the agent sessions will start. Two stages. (Other agents: use their own setting for blocking edits, or read-only files plus a CI check.)
 
 **Stage 1, before the step code is written:**
 
@@ -64,7 +64,7 @@ Questions keep arriving after the first draft: from reviewing the agent's code, 
 
 Adjust the paths to the repo. Paths starting with `/` are relative to the project root. The rules block Claude Code's file edits, not shell commands, so check `git status` after every step.
 
-## Prompt: step 3 (write the step code)
+## Glue prompt (step 3: write the step code)
 
 ```
 Write the step definitions for <feature file>, so its scenarios run against the real app through <entry point, e.g. Django's test client>.
@@ -78,7 +78,7 @@ Rules:
 When done, run the scenarios and report which pass and which fail. Most should fail; that is expected. For each that passes, say why. Do not fix failures by changing the app. Do not commit anything.
 ```
 
-## Prompt: step 4 (make the change, in a fresh session)
+## Change prompt (step 4: make the change, in a fresh session)
 
 ```
 <One sentence: what the change does.> The rules are in <feature file> and <example map>.

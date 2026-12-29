@@ -1,17 +1,29 @@
 ---
 name: characterize-code
-description: Pin down what existing code does today with characterization (approval, golden-master) tests, and produce evidence a person can approve on, before an agent or anyone changes the code. Picks targets by complexity and coverage, writes combination approval tests, and reports branch coverage and mutation testing before and after. Use this whenever someone wants to lock down, characterize or put a safety net around legacy or untested code before a change, asks for approval tests or golden-master tests, wants to know how well the existing tests would catch a change, or is about to let an AI agent change code that has few tests. Step 1 of the Beyond Code Review process; specify-change and verify-change cover the later steps.
+description: Pin down what existing code does today with characterization (approval, golden-master) tests, and produce evidence a person can approve on, before an agent or anyone changes the code. Picks targets by complexity and coverage, writes combination approval tests, and reports branch coverage and mutation testing before and after. Use this whenever someone wants to lock down, characterize or put a safety net around legacy or untested code before a change, asks for approval tests or golden-master tests, wants to know how well the existing tests would catch a change, or is about to let an AI agent change code that has few tests. Steps 0–1 of the Beyond Code Review process; specify-change and verify-change cover the later steps.
 ---
 
 # Characterize code
 
 Record what the code does today, so any change in behavior shows up as a diff a person can read. A characterization test doesn't judge behavior; it records it, quirks included. Its value depends on two things: inputs that reach every behavior, and output that shows every effect. The evidence (complexity, branch coverage, mutation) tells the person whether the test has both, so they can approve with confidence.
 
-This is step 1 of the Beyond Code Review process:
-1. **characterize-code** (this skill): record today's behavior
-2. **specify-change**: the business decides what must change; a feature file says so
-3. *the change itself*, made by an agent from a prompt, without these skills, so it never sees how it will be judged
-4. **verify-change**: check the change against both, break it on purpose, record
+This skill covers steps 0 and 1.
+
+## Where this fits
+
+The Beyond Code Review process has seven steps. The person has a one-page handout with the same numbers, so use these numbers, and only these, whenever you mention a step:
+
+| Step | What happens | Done by | Tab |
+|---|---|---|---|
+| 0 | Set up: a branch, and one sentence on what's changing | the person, with characterize-code | Characterize & specify |
+| 1 | Characterize: record today's behavior; the person approves it | characterize-code | Characterize & specify |
+| 2 | Specify: the business decides the rules; a feature file says so | specify-change | Characterize & specify |
+| 3 | Glue and red run: step code; the new examples fail on today's code | specify-change | Characterize & specify |
+| 4 | The change: a fresh session **without these skills**, so it never sees how it will be judged. Then the person checks what changed and runs both test suites | the implementing agent | Change |
+| 5 | Break it on purpose: mutation with the spec included; "Who decided that?" | verify-change | Verify |
+| 6 | Record: evidence, decisions, summary | verify-change | Verify |
+
+The person works in four terminal tabs: **Shell** (everything the person runs: git, tests, approvals), **Characterize & specify**, **Change** (plugin off) and **Verify**. Agent tabs start from the folder that holds the lock (see specify-change), usually the folder with the code and its tests.
 
 ## Ground rules
 
@@ -23,18 +35,21 @@ This is step 1 of the Beyond Code Review process:
 - **The person runs the process.** If they change the order or scope of a step ("lock first, steps later"), follow it. If you disagree, say why and ask; never reorder on your own, even for a good reason.
 - **Stop at every handoff.** A handoff ends your turn. Wait for the person to review and commit before starting the next step, even when the next step looks obvious.
 
-## 1. Set up
+## Set up (step 0)
 
-- Work on a new branch, in an isolated environment if the person has one. Never point the app at production data.
+- **Start by showing the person the map:** the seven steps, the four tabs and which folder to start agent tabs from (see "Where this fits"). Keep it to a few lines.
+- **Branch:** if the person is already on a branch for this run, use it. Otherwise ask before creating one. Work in an isolated environment if the person has one, and never point the app at production data.
 - Run the existing tests and record the result.
 - Find the **blast radius**: the functions the coming change will touch, plus anything that shares their logic or their data. For example, if two pages each compute a price, characterize both, even if the change only means to fix one: the other's behavior must hold, or change on purpose.
 - Look for **other consumers of the same output**: recorded outputs and fixture files (a TextTest suite, snapshot files, golden-master text), reports, exports, other services. The change will break them too, and they're easy to miss because nothing calls them. In one run, a TextTest fixture shared with other language versions went unnoticed until after the change. List them for the person, who decides whether they're in scope.
 
-## 2. Pick targets
+## Pick targets
 
 Measure **complexity** and **coverage from the existing tests** for the functions in the blast radius. Complex and barely tested is where a change slips through unnoticed. Characterize only the blast radius, not the whole system.
 
-## 3. Write the combination approval test
+**Choose where to call each target:** the lowest level where **every effect is visible**. That's the function itself if it returns or exposes everything it does; otherwise the nearest entry point that shows the rest (a web view through a test client, a CLI, a public API). In one run, a checkout's redirects, cleared cart and stock counts only showed through the view. Tell the person which level you chose and why, and let them confirm before you write the test.
+
+## Write the combination approval test
 
 Use ApprovalTests' `verify_all_combinations` or the equivalent in the repo's language, one test per target or per decision.
 
@@ -47,13 +62,17 @@ Use ApprovalTests' `verify_all_combinations` or the equivalent in the repo's lan
 
 **Record every effect,** not just the return value: what was saved, what was counted (before → after), where the user was sent, what was cleared, which messages appeared, what the page showed. Branchless effects (a decorator, a redirect, clearing a cart, a default value) are invisible to branch coverage and often to mutation, so the only defense is to put them in the output.
 
+**Keep the count readable.** The person reads every line before approving. When a case adds no coverage and kills no extra mutant, drop it. Report the number of cases per test, so the person can push back. In one run, 560 cases killed the same mutants as 247.
+
 **Keep the output stable:** describe times ("45–60 min ahead") instead of printing them, and isolate each case (for example one database savepoint per case, rolled back). Run the test twice to check.
 
-## 4. Run the evidence before anyone approves
+## Run the evidence before anyone approves
 
 Run the test to produce the received files. Existing tests that already fail on unchanged code can't detect a change, so report their mutation result as "none" rather than running it.
 
-**Run approval tests non-interactively.** On a failure, ApprovalTests opens a diff tool if it finds one. Mutation runs the tests hundreds of times, so on the person's own machine that means hundreds of windows. When you run tests as an agent, ApprovalTests usually prints text instead, so you won't see the problem. Any command you give the person must turn the diff tool off too. In Python, set `APPROVAL_TESTS_USE_REPORTER=approvaltests.reporters.python_native_reporter.PythonNativeReporter`; the evidence script sets it for its own runs. Then report, for each target, with the existing tests and the characterization test side by side:
+Run approval tests with the diff tool turned off (see "Handing off"); the evidence script does this for its own runs.
+
+Then report, for each target, with the existing tests and the characterization test side by side:
 
 | Measure | Question it answers |
 |---|---|
@@ -65,7 +84,7 @@ The mutation baseline is the received files, because nothing is approved yet. Ru
 
 For Python, `scripts/characterization_evidence.py` does all of this. Copy it into the repo (for example `verification/scripts/`) so the evidence can be rerun later, including by verify-change. See `references/python-django.md`. For other languages, see "Tools by language" below.
 
-## 5. Suggest a call on each surviving mutant
+## Suggest a call on each surviving mutant
 
 - **Gap:** the change is visible from outside and no case catches it. Add or adjust a case, rerun the test and the evidence.
 - **No difference:** nothing outside can see the change (`== 'POST'` → `>= 'POST'`, or a change that only affects a log line).
@@ -73,15 +92,43 @@ For Python, `scripts/characterization_evidence.py` does all of this. Copy it int
 
 Keep closing gaps until every survivor is "no difference" or a question for the person. Record the calls in a triage file (`references/triage.md`), so they survive reruns and the report can show them.
 
-## 6. Hand off
+## Handing off
 
-Give the person:
-- the received files, and what to look for in them;
-- the evidence report: complexity, coverage and kill rate, before and after, plus every survivor with your suggested call;
-- the quirks you found (negative totals, two prices for one cart), as candidates for the change;
-- the commands to approve and commit.
+A handoff ends your turn. Use this format every time, so the next action is easy to find:
 
-The person reads, settles the triage, approves (renames received to approved) and commits the tests, approved files, evidence and triage together. Then the next step is **specify-change**.
+```
+DONE: <one line>
+
+YOUR NEXT STEPS (in your Shell tab)
+1. <one action>
+   <command, alone on its line>
+   Expect: <result>
+2. ...
+
+THEN: step <n>, <skill, or "the change">, in your <tab> tab
+   cd <absolute path of the folder to start from>
+   claude
+   <what to type>
+
+IF SOMETHING COMES UP: <what-ifs, short, last>
+```
+
+Rules for every command you give the person:
+- **One action per numbered step.** Running tests and committing are separate steps.
+- **No inline comments** (`# ...`). zsh, the default shell on macOS, treats them as an error. Put the expected result on its own `Expect:` line.
+- **Real, absolute paths** in `cd` lines. When a step needs a new session, give `cd` and `claude`, and say why the folder matters: the lock only applies when Claude starts there.
+- **Name exact files.** Never glob a whole folder: `tests/approved_files/*.received.txt` also approves files nobody reviewed.
+- **Turn off the approval diff tool** before any test command (Python: `export APPROVAL_TESTS_USE_REPORTER=approvaltests.reporters.python_native_reporter.PythonNativeReporter`). On the person's own machine, ApprovalTests otherwise opens a window for every failing run, and mutation runs the tests hundreds of times. When you run tests as an agent, ApprovalTests usually prints text instead, so you won't see the problem.
+- **Approving keeps the files read-only:** `chmod u+w` on the approved files, rename received to approved, then `chmod a-w`.
+- **The person generates the evidence.** Give the evidence script command. Never hand over reports or triage files from your own scratch copy.
+
+**At the end of step 1,** give the person, in the format above:
+- the received files, by name, and what to look for in them;
+- the evidence report: complexity, coverage and kill rate, existing tests vs. yours, every survivor with your suggested call, and the number of cases;
+- the triage file, for them to confirm or change;
+- the quirks you found, as candidates for step 2, and other consumers of the output (fixture files) with the question of whether they're in scope;
+- as next steps: confirm the triage; rerun the evidence (their own run, before approving, because it needs the received files); approve the named files, keeping them read-only; rerun the tests; commit the tests, approved files, evidence and triage together;
+- THEN: step 2, `specify-change`, in the same tab.
 
 ## Tools by language
 
