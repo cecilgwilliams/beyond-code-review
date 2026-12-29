@@ -11,6 +11,13 @@ What worked on a real Django app (an online store's checkout with discount codes
 
 ## 1. Install
 
+Check first, in the project's environment (its virtual environment, not the system Python):
+```
+python -m pip show approvaltests pytest pytest-cov radon cosmic-ray behave
+```
+List what's missing, ask the person, and install only into that environment. Offer to add them to the project's dev dependencies (`requirements-dev.txt`, `pyproject.toml` or whatever the project uses).
+
+
 Install the repo's requirements and the test tools **in one pip command**, so pip picks tool versions that fit the repo's pinned framework. Installing them separately once pulled behave-django 2.0 (needs Django 5.2) on top of a repo pinned to Django 4.2.
 
 ```
