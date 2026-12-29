@@ -128,6 +128,8 @@ THEN: step <n>, <skill, or "the change">, in your <tab> tab
 IF SOMETHING COMES UP: <what-ifs, short, last>
 ```
 
+**A prompt for another session** (the change prompt, a revision prompt) gets its own heading, "Paste this into your <tab> tab," and its own fenced block holding the prompt and nothing else. Put `Expect:` lines and notes before the heading or after a blank line and a new heading, never directly after the block, so the person can see where the copy ends.
+
 Rules for every command you give the person:
 - **One action per numbered step.** Running tests and committing are separate steps.
 - **No inline comments** (`# ...`). zsh, the default shell on macOS, treats them as an error. Put the expected result on its own `Expect:` line.
@@ -136,6 +138,8 @@ Rules for every command you give the person:
 - **Turn off the approval diff tool** before any test command (Python: `export APPROVAL_TESTS_USE_REPORTER=approvaltests.reporters.python_native_reporter.PythonNativeReporter`). On the person's own machine, ApprovalTests otherwise opens a window for every failing run, and mutation runs the tests hundreds of times. When you run tests as an agent, ApprovalTests usually prints text instead, so you won't see the problem.
 - **Approving keeps the files read-only:** `chmod u+w` on the approved files, rename received to approved, then `chmod a-w`.
 - **The person generates the evidence.** Give the evidence script command. Never hand over reports or triage files from your own scratch copy.
+- **Name the tab, never just "me".** Each agent tab is a separate session, so write "tell your Characterize & specify session", not "tell me".
+- **Ticket traceability.** If the person gave a ticket ID at step 0, start every commit message you suggest with it, in the team's format (`PROJ-123: Characterize update_quality`), and put it in every evidence file name (`PROJ-123-update_quality-characterization.md`).
 
 **For step 6,** the next steps you give the person are, each on its own: confirm the triage; run the evidence script themselves (before approving, because it needs the received files); approve the named characterization files, keeping them read-only (only the tests the change touched, never other received files in the folder); rerun the tests; commit the approved files, evidence and triage. Then write the summary.
 

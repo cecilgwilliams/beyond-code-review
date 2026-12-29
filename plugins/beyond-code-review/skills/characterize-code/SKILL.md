@@ -38,6 +38,7 @@ The person works in four terminal tabs: **Shell** (everything the person runs: g
 ## Set up (step 0)
 
 - **Start by showing the person the map:** the seven steps, the four tabs and which folder to start agent tabs from (see "Where this fits"). Keep it to a few lines.
+- **Ticket:** ask once whether there's a ticket for this change. If there is, keep its ID for commit messages and evidence file names, and check recent commits (`git log --oneline -10`) for the team's format (`PROJ-123: ...`, `[PROJ-123] ...`, Conventional Commits). If the person gave a ticket ID or a link and you have a tool that can read it, read the ticket for the change.
 - **Branch:** if the person is already on a branch for this run, use it. Otherwise ask before creating one. Work in an isolated environment if the person has one, and never point the app at production data.
 - **Check the tools** the process needs in the project's own environment: an approval-testing library, coverage with branches, a complexity tool and a mutation tool now, and a BDD tool for step 3 (see "Tools by language"). List what's missing and **ask before installing anything**. Install into the project's environment only (its virtual environment, `node_modules`, build file and so on), never globally. Then offer to add them to the project's dev dependencies, so the next person gets them too; that's the person's call.
 - Run the existing tests and record the result.
@@ -114,6 +115,8 @@ THEN: step <n>, <skill, or "the change">, in your <tab> tab
 IF SOMETHING COMES UP: <what-ifs, short, last>
 ```
 
+**A prompt for another session** (the change prompt, a revision prompt) gets its own heading, "Paste this into your <tab> tab," and its own fenced block holding the prompt and nothing else. Put `Expect:` lines and notes before the heading or after a blank line and a new heading, never directly after the block, so the person can see where the copy ends.
+
 Rules for every command you give the person:
 - **One action per numbered step.** Running tests and committing are separate steps.
 - **No inline comments** (`# ...`). zsh, the default shell on macOS, treats them as an error. Put the expected result on its own `Expect:` line.
@@ -122,6 +125,8 @@ Rules for every command you give the person:
 - **Turn off the approval diff tool** before any test command (Python: `export APPROVAL_TESTS_USE_REPORTER=approvaltests.reporters.python_native_reporter.PythonNativeReporter`). On the person's own machine, ApprovalTests otherwise opens a window for every failing run, and mutation runs the tests hundreds of times. When you run tests as an agent, ApprovalTests usually prints text instead, so you won't see the problem.
 - **Approving keeps the files read-only:** `chmod u+w` on the approved files, rename received to approved, then `chmod a-w`.
 - **The person generates the evidence.** Give the evidence script command. Never hand over reports or triage files from your own scratch copy.
+- **Name the tab, never just "me".** Each agent tab is a separate session, so write "tell your Characterize & specify session", not "tell me".
+- **Ticket traceability.** If the person gave a ticket ID at step 0, start every commit message you suggest with it, in the team's format (`PROJ-123: Characterize update_quality`), and put it in every evidence file name (`PROJ-123-update_quality-characterization.md`).
 
 **At the end of step 1,** give the person, in the format above:
 - the received files, by name, and what to look for in them;

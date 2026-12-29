@@ -90,6 +90,8 @@ The triage file (`verification/evidence/<function>-triage.txt`) keys calls by li
 ```markdown
 # <change>: verification summary
 
+Ticket: <ID, if there is one>
+
 | | Before | After |
 |---|---|---|
 | <invariant, e.g. orders charged a different amount than shown> | 32 of 78 | 0 |

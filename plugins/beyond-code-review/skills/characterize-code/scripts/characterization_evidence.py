@@ -16,6 +16,8 @@ Your real approved files are never touched. It writes verification/evidence/<fun
   - mutation results (Cosmic Ray) for both, and every surviving mutant for you to judge
   - the received files and how many cases each holds
 
+With --ticket PROJ-123, both file names start with PROJ-123-.
+
 Your call on each surviving mutant goes in verification/evidence/<function>-triage.txt, one per line:
     342 ReplaceComparisonOperator_Eq_GtE | no difference | GET and POST behave the same
 The report fills the "Your call" column from it, so your judgment survives a rerun.
@@ -165,6 +167,7 @@ def main():
     parser.add_argument('--before', nargs='+', required=True, help='tests that existed before this run')
     parser.add_argument('--after', nargs='+', required=True, help='the characterization tests')
     parser.add_argument('--skip-before-mutation', action='store_true')
+    parser.add_argument('--ticket', default='', help='ticket ID to prefix the evidence file names with, e.g. PROJ-123')
     parser.add_argument('--with-behave', action='store_true',
                         help='also run behave in the mutation runs, so the spec counts as a check too')
     args = parser.parse_args()
@@ -245,7 +248,8 @@ def main():
         '|---|---|---|---|',
     ]
     triage = {}
-    triage_file = out_dir / ('%s-triage.txt' % args.function)
+    prefix = args.ticket + '-' if args.ticket else ''
+    triage_file = out_dir / ('%s%s-triage.txt' % (prefix, args.function))
     if triage_file.exists():
         for entry in triage_file.read_text().splitlines():
             if entry.strip() and not entry.startswith('#'):
@@ -265,7 +269,7 @@ def main():
               'effect of `%s` (what it saves, where it sends you, what it clears) appears in the received '
               'files.' % args.function]
 
-    report = out_dir / ('%s-characterization.md' % args.function)
+    report = out_dir / ('%s%s-characterization.md' % (prefix, args.function))
     report.write_text('\n'.join(lines) + '\n')
     print('Wrote %s' % report)
 
