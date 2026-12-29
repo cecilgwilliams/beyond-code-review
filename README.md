@@ -15,10 +15,10 @@ Then restart Claude Code, or run `/reload-plugins`.
 
 ### Pin to a reviewed version
 
-To install exactly v1.0.1 and keep updates from changing it, add the marketplace pinned to that release's commit (needs Claude Code v2.1.324 or later):
+To install exactly v1.0.2 and keep updates from changing it, add the marketplace pinned to that release's commit (needs Claude Code v2.1.324 or later):
 
 ```
-/plugin marketplace add cecilgwilliams/beyond-code-review@ddc994ac0fdcdf3abf78a8fa995df458fe1d6402
+/plugin marketplace add cecilgwilliams/beyond-code-review@823ef8f9109a9512efcb9f0b3f56565d1f3d21b3
 /plugin install beyond-code-review@cecilgwilliams
 ```
 
