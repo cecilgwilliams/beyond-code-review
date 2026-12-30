@@ -16,7 +16,7 @@ Your real approved files are never touched. It writes verification/evidence/<fun
   - mutation results (Cosmic Ray) for both, and every surviving mutant for you to judge
   - the received files and how many cases each holds
 
-With --ticket PROJ-123, both file names start with PROJ-123-.
+With --ticket PROJ-123, both file names start with PROJ-123-. --workers N sets the parallel mutation workers (default: half the CPUs, at most 4).
 
 Your call on each surviving mutant goes in verification/evidence/<function>-triage.txt, one per line:
     342 ReplaceComparisonOperator_Eq_GtE | no difference | GET and POST behave the same
@@ -85,7 +85,7 @@ def coverage_of(scratch, tests, target, function):
     return summary, data
 
 
-def mutate(scratch, tests, target, first, last, with_behave=False):
+def mutate(scratch, tests, target, first, last, with_behave=False, workers=0):
     """Run Cosmic Ray on the function's lines only. Returns (killed, total, survivors)."""
     command = shlex.join(pytest_cmd(tests))
     if with_behave:
@@ -95,6 +95,9 @@ def mutate(scratch, tests, target, first, last, with_behave=False):
     config.write_text('[cosmic-ray]\nmodule-path = "%s"\ntimeout = 120.0\nexcluded-modules = []\n'
                       'test-command = "%s"\n\n[cosmic-ray.distributor]\nname = "local"\n'
                       % (target, command.replace('\\', '\\\\').replace('"', '\\"')))
+    timed = time.time()   # one plain test run, to estimate the mutation time
+    subprocess.run(['bash', '-c', command], cwd=scratch, capture_output=True, env=env())
+    per_run = time.time() - timed
     baseline = subprocess.run([str(BIN / 'cosmic-ray'), 'baseline', str(config)], cwd=scratch,
                               capture_output=True, text=True, env=env())
     if baseline.returncode != 0:
@@ -112,9 +115,11 @@ def mutate(scratch, tests, target, first, last, with_behave=False):
     db.commit()
     total = db.execute('select count(*) from work_items').fetchone()[0]
     db.close()
-    print('  %d mutants' % total, flush=True)
     # Cosmic Ray edits the module in place, so each worker gets its own copy of the repo and its own share of mutants.
-    workers = max(1, min(4, (os.cpu_count() or 2) // 2))
+    workers = workers or max(1, min(4, (os.cpu_count() or 2) // 2))
+    estimate = per_run * total / workers
+    print('  %d mutants, %d workers: about %s (one test run took %.1f s)' % (
+        total, workers, ('%d min' % round(estimate / 60)) if estimate >= 90 else ('%d s' % max(1, round(estimate))), per_run), flush=True)
     running = []
     for n in range(workers):
         copy = scratch.parent / ('worker%d' % n)
@@ -167,6 +172,7 @@ def main():
     parser.add_argument('--before', nargs='+', required=True, help='tests that existed before this run')
     parser.add_argument('--after', nargs='+', required=True, help='the characterization tests')
     parser.add_argument('--skip-before-mutation', action='store_true')
+    parser.add_argument('--workers', type=int, default=0, help='parallel mutation workers (default: half the CPUs, at most 4)')
     parser.add_argument('--ticket', default='', help='ticket ID to prefix the evidence file names with, e.g. PROJ-123')
     parser.add_argument('--with-behave', action='store_true',
                         help='also run behave in the mutation runs, so the spec counts as a check too')
@@ -188,6 +194,9 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         scratch = Path(tmp) / 'repo'
         shutil.copytree('.', scratch, ignore=lambda d, names: [n for n in names if n in SKIP])
+        for path in scratch.rglob('*'):   # approved files are often read-only; the scratch copy must be writable
+            if path.is_file() and not path.is_symlink():
+                path.chmod(path.stat().st_mode | 0o200)
         for f in received:   # the received files stand in as approved, only in the scratch copy
             shutil.copy(f, scratch / str(f).replace('.received.txt', '.approved.txt'))
             (scratch / f).unlink()
@@ -203,12 +212,12 @@ def main():
         after_summary, after = coverage_of(scratch, args.after, args.target, args.function)
 
         print('Mutation with the characterization test%s...' % (' and behave' if args.with_behave else ''), flush=True)
-        after_mut = mutate(scratch, args.after, args.target, first, last, args.with_behave)
+        after_mut = mutate(scratch, args.after, args.target, first, last, args.with_behave, args.workers)
         before_mut = None
         before_red = subprocess.run(pytest_cmd(args.before), cwd=scratch, capture_output=True, env=env()).returncode != 0
         if not args.skip_before_mutation and not before_red:
             print('Mutation with the existing tests...', flush=True)
-            before_mut = mutate(scratch, args.before, args.target, first, last)
+            before_mut = mutate(scratch, args.before, args.target, first, last, workers=args.workers)
 
     def mut_cell(result):
         if result is None:
@@ -218,6 +227,21 @@ def main():
 
     out_dir = Path('verification') / 'evidence'
     out_dir.mkdir(parents=True, exist_ok=True)
+    triage = {}
+    prefix = args.ticket + '-' if args.ticket else ''
+    triage_file = out_dir / ('%s%s-triage.txt' % (prefix, args.function))
+    if triage_file.exists():
+        for entry in triage_file.read_text().splitlines():
+            if entry.strip() and not entry.startswith('#'):
+                key, call, why = [part.strip() for part in entry.split('|')]
+                triage[key] = '%s: %s' % (call, why)
+    survivors = after_mut[2] if after_mut else []
+    judged = sum(1 for row, op, _ in survivors if triage.get('%d %s' % (row, op), '').startswith('no difference'))
+    after_cell = mut_cell(after_mut)
+    if survivors and judged == len(survivors):
+        after_cell += '; %s judged no difference' % ('the survivor' if judged == 1 else 'all %d survivors' % judged)
+    elif judged:
+        after_cell += '; %d of %d survivors judged no difference' % (judged, len(survivors))
     lines = [
         '# Characterization of `%s` (evidence for approval)' % args.function,
         '',
@@ -236,7 +260,7 @@ def main():
                                      after['covered_lines'], after['num_statements']),
         '| Branches | %d/%d | %d/%d |' % (before['covered_branches'], before['num_branches'],
                                         after['covered_branches'], after['num_branches']),
-        '| Mutants killed | %s | %s |' % ('none: fails on unchanged code, so it cannot detect a change' if before_red else mut_cell(before_mut), mut_cell(after_mut)),
+        '| Mutants killed | %s | %s |' % ('none: fails on unchanged code, so it cannot detect a change' if before_red else mut_cell(before_mut), after_cell),
         '',
         '## Surviving mutants: your call on each',
         '',
@@ -247,14 +271,6 @@ def main():
         '| Line | Mutation | Code | Your call |',
         '|---|---|---|---|',
     ]
-    triage = {}
-    prefix = args.ticket + '-' if args.ticket else ''
-    triage_file = out_dir / ('%s%s-triage.txt' % (prefix, args.function))
-    if triage_file.exists():
-        for entry in triage_file.read_text().splitlines():
-            if entry.strip() and not entry.startswith('#'):
-                key, call, why = [part.strip() for part in entry.split('|')]
-                triage[key] = '%s: %s' % (call, why)
     rows = []
     for row, op, code in after_mut[2]:
         rows.append('| %d | %s | `%s` | %s |' % (row, op, code, triage.get('%d %s' % (row, op), '')))
@@ -266,7 +282,7 @@ def main():
     for f in received:
         lines.append('- `%s`: %d cases' % (f, len([l for l in f.read_text().splitlines() if l.strip()])))
     lines += ['', 'Mutation cannot see a removed call or a changed default. For those, check that each '
-              'effect of `%s` (what it saves, where it sends you, what it clears) appears in the received '
+              'effect of `%s` (what it returns, saves, changes or redirects to) appears in the received '
               'files.' % args.function]
 
     report = out_dir / ('%s%s-characterization.md' % (prefix, args.function))

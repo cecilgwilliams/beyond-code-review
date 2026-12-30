@@ -68,12 +68,14 @@ Open four terminal tabs and label them:
 | **Change** | an agent session with the plugin **off**, step 4 |
 | **Verify** | an agent session, steps 5–6 |
 
-Start every agent session from your code folder, where the tests run:
+In the three agent tabs (not Shell), start Claude from your code folder, where the tests run. The lock only applies when Claude starts there:
 
 ```
 cd <your code folder>
 claude
 ```
+
+The Shell tab stays a plain shell.
 
 ## Start
 
@@ -94,7 +96,7 @@ From there, each skill stops whenever a decision is yours and ends with your nex
 | 4 | Change, then Shell | a fresh agent, with the plugin off, makes the change from the prompt `specify-change` gave you | |
 | 5–6 | Verify, then Shell | `verify-change` traces every changed line to a rule, runs mutation testing with the examples included, and asks about anything nobody decided | each open question, then approval |
 
-In the Shell tab, check what changed before every commit: one commit per step, one branch per run.
+In the Shell tab, check what changed before every commit, and check what's staged (`git status --short`) between `git add` and `git commit`: one commit per step, one branch per run.
 
 If a skill's next steps leave out something on this page, ask it for that step before you go on.
 

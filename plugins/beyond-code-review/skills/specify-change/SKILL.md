@@ -104,13 +104,13 @@ Fill in the change prompt in `references/templates.md` and give it to the person
 - never approve, never decide an open case (ask instead);
 - any security rule the map implies;
 - what must not change;
-- the report it owes: results, changed lines by rule, side effects, and behavior the rules don't cover.
+- the report it owes: results, changed lines by rule, side effects, and behavior the rules don't cover, plus any questions it asked and the person's answers. It **saves the report to `change-report.md` in the code folder** (not locked) as well as printing it, so verify-change can read it from another tab.
 
 In the same handoff, give the person what they run **after** the change, in their Shell tab, each as its own numbered step:
-1. check what changed (`git status --short`; expect only the application code);
+1. check what changed (`git status --short`; expect only the application code, plus the new `change-report.md`);
 2. run the characterization tests (expect failures only in the tests a rule touches; name them);
 3. run the scenarios (expect all to pass);
-4. save the implementing agent's report, especially "behavior the rules don't cover", because verify-change will ask for it;
+4. check that `change-report.md` exists and holds the report, including "behavior the rules don't cover" (verify-change reads it from there);
 5. commit the code alone.
 
 THEN: step 5, `verify-change`, in the Verify tab, with the plugin turned back on (give the command), from the folder that holds the lock.
@@ -136,10 +136,16 @@ THEN: step <n>, <skill, or "the change">, in your <tab> tab
 IF SOMETHING COMES UP: <what-ifs, short, last>
 ```
 
+**Before anything long** (mutation runs, evidence in scratch, background jobs), say roughly how long it will take, from the mutant count and earlier runs, so the person can do something else. Say when it's done, and say so if it runs well past the estimate.
+
 **A prompt for another session** (the change prompt, a revision prompt) gets its own heading, "Paste this into your <tab> tab," and its own fenced block holding the prompt and nothing else. Put `Expect:` lines and notes before the heading or after a blank line and a new heading, never directly after the block, so the person can see where the copy ends.
 
+**Every handoff is complete.** List every remaining step in full, with its command and `Expect:` line. Never write "steps 3–8 from my earlier handoff": the person shouldn't have to scroll back.
+
 Rules for every command you give the person:
-- **One action per numbered step.** Running tests and committing are separate steps.
+- **One action per numbered step.** Running tests and committing are separate steps; so are reviewing files and approving them. If a step's purpose isn't obvious, add one line of why.
+- **Check before every commit.** After `git add`, a separate step: `git status --short`, with an `Expect:` listing exactly the staged files and nothing else. Then the commit.
+- **Plain commands.** Write each command out as the person will run it. Don't build commands from shell variables or loops the person has to trust; brace expansion of a few named files is fine.
 - **No inline comments** (`# ...`). zsh, the default shell on macOS, treats them as an error. Put the expected result on its own `Expect:` line.
 - **Real, absolute paths** in `cd` lines. When a step needs a new session, give `cd` and `claude`, and say why the folder matters: the lock only applies when Claude starts there.
 - **Name exact files.** Never glob a whole folder: `tests/approved_files/*.received.txt` also approves files nobody reviewed.
@@ -147,6 +153,8 @@ Rules for every command you give the person:
 - **Approving keeps the files read-only:** `chmod u+w` on the approved files, rename received to approved, then `chmod a-w`.
 - **The person generates the evidence.** Give the evidence script command. Never hand over reports or triage files from your own scratch copy.
 - **Name the tab, never just "me".** Each agent tab is a separate session, so write "tell your Characterize & specify session", not "tell me".
+- **Locked files change only by a patch.** Never ask any session to lift, edit or "restore" the lock. A change to a locked file is a patch the person reads and applies.
+- **Show before you save.** When you suggest content for a file the person owns (triage calls, decisions), show it for review first. Give the command that saves it only after, as its own step, never one block that both shows and saves.
 - **Ticket traceability.** If the person gave a ticket ID at step 0, start every commit message you suggest with it, in the team's format (`PROJ-123: Characterize update_quality`), and put it in every evidence file name (`PROJ-123-update_quality-characterization.md`).
 
 

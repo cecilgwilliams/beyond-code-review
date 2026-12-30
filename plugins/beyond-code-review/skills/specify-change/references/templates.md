@@ -96,7 +96,7 @@ Rules:
 - Change nothing else: <list the behaviors that must stay>.
 - If the rules don't settle a case, stop and ask me; don't decide it.
 
-When done, run the scenarios, the characterization tests and the existing tests, and report the results. For each characterization line that differs from the approved file, name the rule that explains it. Also report any side effects you notice outside this change, and any behavior the rules don't cover. Do not commit anything.
+When done, run the scenarios, the characterization tests and the existing tests, and report the results. For each characterization line that differs from the approved file, name the rule that explains it. Also report any side effects you notice outside this change, and any behavior the rules don't cover. If you asked me questions, list each with my answer. Save the whole report to change-report.md in this folder as well as printing it. Do not commit anything.
 ```
 
 Before each revision, remind the person to turn the plugin off again for the implementing session. To revise after review, describe what the business decided ("Rule 10 is new...", "Remove the second copy of the discount math"), repeat the rules in one line, and ask for the same report plus any lines that differ from the last report.

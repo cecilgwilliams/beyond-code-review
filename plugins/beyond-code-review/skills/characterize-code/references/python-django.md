@@ -98,7 +98,7 @@ export APPROVAL_TESTS_USE_REPORTER=approvaltests.reporters.python_native_reporte
 
 ```
 python verification/scripts/characterization_evidence.py store/views.py checkout \
-    --before store/tests.py --after store/test_checkout_characterization.py [--with-behave] [--skip-before-mutation] [--ticket PROJ-123]
+    --before store/tests.py --after store/test_checkout_characterization.py [--with-behave] [--skip-before-mutation] [--ticket PROJ-123] [--workers 2]
 ```
 
 What it does:
@@ -110,6 +110,9 @@ What it does:
 - lists every surviving mutant, filling the "Your call" column from `verification/evidence/<function>-triage.txt`
 - writes `verification/evidence/<function>-characterization.md`
 - `--ticket PROJ-123` starts the report and triage file names with the ticket ID
+- `--workers N` sets the parallel mutation workers (default: half the CPUs, at most 4); after a single timed test run it prints an estimate of how long mutation will take
+- works with read-only approved files (the scratch copy is made writable)
+- when survivors are judged "no difference" in the triage file, the report's kill-rate cell says so, so a low percentage isn't misread
 - `--with-behave` adds `behave` to the mutation runs, so a spec counts as a check too (verify-change uses it after the change)
 - works with a top-level module (`gilded_rose.py`) or a package, with methods (`Class.method` in coverage data), and with approved files in a subfolder (an `approvaltests_config.json` setting)
 - reports "none" for the existing tests' mutation when they already fail on unchanged code, since they can't detect a change

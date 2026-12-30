@@ -4,7 +4,7 @@ The same steps the skills follow, with any language and tools. Pick an approval-
 
 The `<placeholders>` stand for your project's names and commands.
 
-**Every step:** check what changed before you commit. One commit per step. One branch per run.
+**Every step:** check what changed before you commit, and check what's staged (`git status --short`) before `git commit`. One commit per step. One branch per run.
 
 ## 0. Set up the run
 
@@ -39,6 +39,7 @@ The `<placeholders>` stand for your project's names and commands.
 7. Commit.
    ```
    git add <test file> <approved file>
+   git status --short
    git commit -m "Characterize <function>"
    ```
 
@@ -53,6 +54,7 @@ The `<placeholders>` stand for your project's names and commands.
 4. Commit.
    ```
    git add <feature file> <example map>
+   git status --short
    git commit -m "Specify: <change>"
    ```
 
@@ -70,6 +72,7 @@ The `<placeholders>` stand for your project's names and commands.
 4. Commit.
    ```
    git add <step code folder>
+   git status --short
    git commit -m "Glue and red run"
    ```
 
@@ -88,6 +91,7 @@ The `<placeholders>` stand for your project's names and commands.
 4. Commit the code alone.
    ```
    git add <changed code files>
+   git status --short
    git commit -m "Change: <change>"
    ```
 
@@ -110,6 +114,7 @@ The `<placeholders>` stand for your project's names and commands.
 2. Commit, and write down what changed, what the tests caught, what they missed, what you decided, and how many attempts it took.
    ```
    git add <approved file>
+   git status --short
    git commit -m "Approve <change>"
    ```
 
