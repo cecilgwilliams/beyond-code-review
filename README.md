@@ -28,6 +28,9 @@ An agent is good at the legwork: finding the boundaries, writing hundreds of cas
 
 **Mutation testing** (steps 1 and 5) checks the tests themselves: it makes small changes to the code and counts how many your tests catch. Richard Lipton came up with the idea; DeMillo, Lipton and Sayward's *[Hints on Test Data Selection](https://doi.org/10.1109/C-M.1978.218136)* (1978) introduced it. A surviving mutant is either a gap in the tests or a decision nobody made.
 
+**How it fits together.** BDD and ATDD are both forms of Specification by Example, and they cover the specification steps. Characterization comes before them, and Verify takes the place of TDD. TDD checks the code from the inside while a developer writes it. When an agent writes the code and you can't watch, Verify checks it from the outside. Here is where the steps sit in a team's usual story workflow:
+
+![Beyond Code Review: the people's loop around the agent's loop](docs/loop.svg)
 
 ## Install
 
